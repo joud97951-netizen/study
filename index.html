@@ -1,0 +1,39 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>دراستي</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#000000"><style>
+*{box-sizing:border-box}body{margin:0;background:#000;color:#eef;font:16px/1.6 system-ui,Tahoma,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}main{max-width:600px;margin:auto;padding:14px}
+.c{background:#0d0b16;border:1px solid #2a2342;border-radius:6px 18px;padding:12px;margin:10px 0}.now{border-color:#22b8ff;box-shadow:0 0 16px -4px #22b8ff}
+.bar{height:12px;background:#201a33}.bar i{display:block;height:100%;background:linear-gradient(270deg,#a855f7,#22b8ff)}
+button,input,.btn{font:inherit;color:inherit;background:#171327;border:1px solid #3a305c;border-radius:8px;padding:6px 10px;min-height:42px;max-width:100%}
+.go{display:block;width:100%;margin:8px 0;text-align:center;background:linear-gradient(90deg,#a855f7,#22b8ff);color:#000;font-weight:800}
+.r{display:flex;gap:6px;align-items:center;margin:8px 0;flex-wrap:wrap}.r span{flex:1}.on{background:#22b8ff;color:#000}.m{color:#a7a0c4}
+</style></head><body><main id="app"></main><script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const day=d=>new Date(d+'T12:00'),nice=d=>day(d).toLocaleDateString('ar',{weekday:'long',day:'numeric',month:'long'});
+let S=null,edit=false,undo=null;try{S=JSON.parse(localStorage.getItem('study'))}catch{}
+const save=()=>{try{localStorage.setItem('study',JSON.stringify(S))}catch{alert('تعذر الحفظ')}};
+const file=(n,t)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t]));a.download=n;a.click()};
+const imp='<label class="btn go">استيراد ملف<input type="file" id="f" accept=".json" hidden></label>';
+function render(){const a=$('#app');if(!S){a.innerHTML=`<h1>أهلًا بك</h1><p class="m">بياناتك تبقى على جهازك فقط.</p>${imp}<button class="go" data-a="new">ابدأ من جديد</button>`;return}
+const t=iso(new Date()),done=S.tasks.filter(x=>x.done),xp=done.reduce((n,x)=>n+x.min,0),lv=Math.floor(xp/200)+1,left=S.exam?Math.round((day(S.exam)-day(t))/864e5):null;
+const days=[...new Set(S.tasks.map(x=>x.date))].sort();
+a.innerHTML=`<h1>${esc(S.title)}</h1>${left>0?`<p>باقي <b>${left}</b> يوم على أول امتحان</p>`:left===0?'<p>اليوم أول امتحان، بالتوفيق!</p>':''}
+<div class="c now"><b>المستوى ${lv}</b> <span class="m">${xp} XP</span><div class="bar"><i style="width:${xp%200/2}%"></i></div><p>أنجزت ${done.length} من ${S.tasks.length} ${done.length>=5?'🏆':''}${S.tasks.length&&done.length===S.tasks.length?' 🎉 أنهيت كل شيء!':''}</p></div>
+${days.map(d=>`<div class="c ${d===t?'now':''}"><b>${nice(d)}</b>${S.tasks.map((x,i)=>x.date!==d?'':edit?`<div class="r"><input data-i="${i}" data-f="name" value="${esc(x.name)}" aria-label="المادة"><input data-i="${i}" data-f="min" type="number" value="${x.min}" aria-label="دقائق" style="width:80px"><input data-i="${i}" data-f="date" type="date" value="${esc(x.date)}" aria-label="اليوم"><button data-a="del" data-i="${i}">حذف</button></div>`:`<div class="r"><span>${esc(x.name)} <small class="m">${x.min} دقيقة${d<t&&!x.done?' | فاتتك':''}</small></span>${x.done?'':`<button data-a="move" data-i="${i}">انقل</button>`}<button class="${x.done?'on':''}" data-a="tick" data-i="${i}" aria-label="تمت">✓</button></div>`).join('')}</div>`).join('')}
+${undo?'<button class="go" data-a="undo">تراجع عن الحذف</button>':''}<button class="go" data-a="edit">${edit?'تم التعديل':'تعديل الجدول'}</button>
+${edit?`<div class="c"><button data-a="add">+ مادة</button><p>اسم الموقع <input data-f="title" value="${esc(S.title)}"></p><p>أول امتحان <input type="date" data-f="exam" value="${esc(S.exam)}"></p></div>`:''}
+<button data-a="sum">تنزيل الملخص</button> <button data-a="back">نسخة احتياطية</button>${imp}`}
+onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const{a,i}=b.dataset,t=iso(new Date()),x=S?.tasks[i];
+if(a==='new')S={title:'دراستي',exam:'',tasks:[]},edit=true;
+if(a==='tick')x.done=!x.done;
+if(a==='move'){const d=day(x.date<t?t:x.date);d.setDate(d.getDate()+1);x.date=iso(d)}
+if(a==='del'){undo=JSON.stringify(S);S.tasks.splice(i,1)}
+if(a==='undo'){S=JSON.parse(undo);undo=null}
+if(a==='edit')edit=!edit;
+if(a==='add')S.tasks.push({name:'مادة',min:60,date:t,done:false});
+if(a==='back')return file('study-backup.json',JSON.stringify(S));
+if(a==='sum')return file('summary.txt','\ufeff'+S.tasks.map(x=>`${x.date} ${x.name}: ${x.done?'مكتملة':'غير مكتملة'}`).join('\n'));
+save();render()};
+onchange=async e=>{const el=e.target,{i,f}=el.dataset;if(el.id==='f'){try{const x=JSON.parse(await el.files[0].text());if(!x.tasks.every(k=>/^\d{4}-\d\d-\d\d$/.test(k.date)))throw 0;if(S&&!confirm('استبدال بياناتك الحالية؟'))return;S={title:'دراستي',exam:'',...x,tasks:x.tasks.map(k=>({...k,min:+k.min||0}))}}catch{return alert('الملف غير صالح')}}
+else if(!f)return;else if(i===undefined)S[f]=el.value;else if(el.value)S.tasks[i][f]=f==='min'?+el.value:el.value;save();render()};
+render();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+</script></body></html>
